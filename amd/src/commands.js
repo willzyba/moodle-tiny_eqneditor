@@ -176,6 +176,20 @@ const applyDesign = (root, design, latexToggle, insertSelect) => {
             const sizing = document.createElement('style');
             root.appendChild(sizing);
             let h = 0;
+            // What the toolbar's rows add by wrapping onto more lines in a box narrower than they are (see the
+            // .cc_toolbar rule in injectStyleOverridesOnce()): measured against the same rows kept to one line.
+            const wrapped = () => {
+                const toolbar = root.querySelector('.CCToolbar');
+                const rows = root.querySelectorAll('.CCToolbar .cc_toolbar');
+                if (!toolbar || !rows.length) {
+                    return 0;
+                }
+                const tall = toolbar.getBoundingClientRect().height;
+                rows.forEach((row) => row.style.setProperty('flex-wrap', 'nowrap', 'important'));
+                const oneline = toolbar.getBoundingClientRect().height;
+                rows.forEach((row) => row.style.removeProperty('flex-wrap'));
+                return Math.max(0, tall - oneline);
+            };
             const fit = () => {
                 const shown = root.querySelector('.CCLatexInput') && getComputedStyle(area).display === 'none'
                     ? root.querySelector('.CCLatexInput') : area;
@@ -183,7 +197,10 @@ const applyDesign = (root, design, latexToggle, insertSelect) => {
                 const applied = parseFloat(sizedBox.style.zoom)
                     || parseFloat((sizedBox.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1;
                 const now = h || shown.getBoundingClientRect().height / applied;
-                h = Math.max(120, Math.round(now + designHeight(design) - sizedBox.getBoundingClientRect().height / applied));
+                // The design's height is for its toolbar on the lines it asked for: lines added by wrapping make the
+                // dialog taller, rather than taking the editing area's room.
+                const target = designHeight(design) + wrapped() / applied;
+                h = Math.max(120, Math.round(now + target - sizedBox.getBoundingClientRect().height / applied));
                 // Never taller than the whole dialog asked for: a host that caps its dialog (and scrolls the
                 // rest) would otherwise be chased upwards on every pass.
                 h = Math.min(h, designHeight(design));
@@ -1674,7 +1691,10 @@ const injectStyleOverridesOnce = (fontUrl) => {
             'color: #fff !important; }' +
         '.tox-dialog:has(.CCEqnEditor) { width: 850px !important; max-width: 96vw !important; height: auto !important; }' +
         // TinyMCE caps a dialog's body at 650px and scrolls the rest - a design taller than that has to be let through.
-        '.tox-dialog:has(.CCEqnEditor) .tox-dialog__body-content { max-height: calc(100vh - 110px) !important; }';
+        '.tox-dialog:has(.CCEqnEditor) .tox-dialog__body-content { max-height: calc(100vh - 110px) !important; }' +
+        // The API makes each toolbar row scroll sideways. The standard toolbar's first row is ~960px, wider than the
+        // dialog, and with overlay scrollbars its last panels just looked cut off: the rows wrap instead.
+        '.CCEqnEditor .CCToolbar .cc_toolbar { flex-wrap: wrap !important; overflow-x: visible !important; }';
     document.head.appendChild(style);
 };
 
