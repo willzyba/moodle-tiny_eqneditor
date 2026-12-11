@@ -287,6 +287,32 @@ const allowSvgInMath = (editor) => {
 };
 
 /**
+ * Adds attributes to an element the schema already allows, keeping the ones it has.
+ *
+ * @param {object} schema The editor's schema.
+ * @param {string} name The element.
+ * @param {string[]} names The attributes to allow on it.
+ */
+const allowAttributes = (schema, name, names) => {
+    const rule = schema.getElementRule(name);
+    if (!rule) {
+        schema.addValidElements(`${name}[${names.join('|')}]`);
+        return;
+    }
+    if (!rule.attributes) {
+        return;
+    }
+    names.forEach((a) => {
+        if (!rule.attributes[a]) {
+            rule.attributes[a] = {};
+            if (rule.attributesOrder) {
+                rule.attributesOrder.push(a);
+            }
+        }
+    });
+};
+
+/**
  * The schema's side of the same. An element the schema already has a rule for (TinyMCE 7 has one for
  * svg) gets the attributes added to it, as addValidElements() would replace the rule.
  *
@@ -1944,7 +1970,10 @@ const setupEditor = (editor) => {
             return;
         }
         editor.schema.addValidElements(MATHML_ELEMENTS.map((name) => `${name}[*]`).join(','));
-        editor.schema.addValidElements('span[class|role|aria-label|aria-hidden]');
+        // Added to span's existing rule: addValidElements('span[...]') replaces the rule, which left
+        // span with these four attributes only and stripped every style (the text colour picker's
+        // included), id, title and lang from every span in the text.
+        allowAttributes(editor.schema, 'span', ['class', 'role', 'aria-label', 'aria-hidden']);
 
         // TinyMCE does not count <math> as content, so a paragraph holding nothing but an
         // equation - which is how a display equation is inserted - was judged empty and cleared
